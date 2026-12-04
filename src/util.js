@@ -11,9 +11,10 @@ if (!validTz(TZ)) {
 }
 
 class HttpError extends Error {
-  constructor(status, message, code) { super(message); this.status = status; if (code) this.code = code; }
+  constructor(status, message, code, extra) { super(message); this.status = status; if (code) this.code = code; if (extra) this.extra = extra; }
 }
-const fail = (status, message, code) => { throw new HttpError(status, message, code); };
+/** extra: dados a mais na resposta de erro (ex.: tentativas que restam). */
+const fail = (status, message, code, extra) => { throw new HttpError(status, message, code, extra); };
 
 /** Deixa usar async/await nas rotas do Express sem try/catch em todo lugar. */
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);

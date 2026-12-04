@@ -8,23 +8,35 @@ if (!SECRET || SECRET.length < 16) {
 }
 const ADMIN_COOKIE = 'painel_sessao';
 
-// ----- Cliente: identificado pelo WhatsApp, recebe um "token" guardado no celular -----
-const signClient = (clientId) => jwt.sign({ cid: Number(clientId), t: 'c' }, SECRET, { expiresIn: '365d' });
+// ----- Cliente: entra com WhatsApp e senha, recebe um "token" guardado no celular -----
+// O token leva a versão da senha (v). Criar ou trocar a senha muda a versão no banco,
+// e os tokens antigos (outros aparelhos) deixam de valer.
+const signClient = (clientId, ver = 0) => jwt.sign({ cid: Number(clientId), t: 'c', v: Number(ver) || 0 }, SECRET, { expiresIn: '365d' });
 
-function readClient(req) {
+function tokenOf(req) {
   const h = req.get('authorization') || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
   if (!token) return null;
   try {
     const p = jwt.verify(token, SECRET);
-    return p.t === 'c' ? p.cid : null;
+    return p.t === 'c' ? p : null;
   } catch { return null; }
 }
+/** Id do cliente do token, se ainda vale (senha não foi trocada depois). Senão, null. */
+async function readClient(req) {
+  const p = tokenOf(req);
+  if (!p) return null;
+  const db = require('./db');
+  const { rows } = await db.query('SELECT senha_ver FROM clients WHERE id = $1', [p.cid]);
+  if (!rows[0] || (Number(rows[0].senha_ver) || 0) !== (Number(p.v) || 0)) return null;
+  return p.cid;
+}
 function requireClient(req, res, next) {
-  const cid = readClient(req);
-  if (!cid) return next(Object.assign(new Error('Entre com seu WhatsApp para continuar.'), { status: 401 }));
-  req.clientId = cid;
-  next();
+  readClient(req).then((cid) => {
+    if (!cid) return next(Object.assign(new Error('Entre de novo com seu WhatsApp e sua senha.'), { status: 401 }));
+    req.clientId = cid;
+    next();
+  }, next);
 }
 
 // ----- Barbeiro: login com usuário e senha, sessão num cookie protegido -----

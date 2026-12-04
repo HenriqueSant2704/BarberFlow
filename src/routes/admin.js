@@ -9,6 +9,7 @@ const wa = require('../whatsapp');
 const lembretes = require('../lembretes');
 const espera = require('../espera');
 const avisos = require('../avisos');
+const senha = require('../senha');
 const { setAdminCookie, clearAdminCookie, requireAdmin } = require('../auth');
 const { createAppointment, findOrCreateClient } = require('../booking');
 const { Agenda, ah, fail, today, nowMin, cleanName, cleanPhone, cleanId } = require('../util');
@@ -298,6 +299,14 @@ r.put('/clientes/:id', ah(async (req, res) => {
 }));
 
 // Agendar para a família: quantos horários no mesmo dia este cliente pode marcar pelo site (vazio = regra geral)
+// Senha do site: o barbeiro não vê a senha; gera um código de uso único (30 min) quando o WhatsApp do cliente não recebe
+r.post('/clientes/:id/codigo', ah(async (req, res) => {
+  const id = cleanId(req.params.id);
+  const { rows } = await db.query('SELECT id FROM clients WHERE id = $1', [id]);
+  if (!rows[0]) fail(404, 'Cliente não encontrado.');
+  res.json(await senha.codigoDoBarbeiro(id));
+}));
+
 r.put('/clientes/:id/limite', ah(async (req, res) => {
   const id = cleanId(req.params.id);
   const v = req.body.perDay == null || req.body.perDay === '' ? null : Number(req.body.perDay);

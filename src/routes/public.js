@@ -3,12 +3,13 @@ const express = require('express');
 const db = require('../db');
 const repo = require('../repo');
 const { signClient, readClient, requireClient } = require('../auth');
-const { createAppointment, findOrCreateClient, contaDe } = require('../booking');
+const { createAppointment, contaDe } = require('../booking');
 const espera = require('../espera');
 const avisos = require('../avisos');
 const notify = require('../notify');
 const wa = require('../whatsapp');
 const guard = require('../guard');
+const senha = require('../senha');
 const { Agenda, ah, fail, today, nowMin, cleanName, cleanPhone, lookupPhone, cleanId } = require('../util');
 
 const r = express.Router();
@@ -35,19 +36,60 @@ r.get('/ocupados', ah(async (req, res) => {
   res.json(rows.map((x) => ({ date: x.date, time: x.time, dur: x.duration, status: 'agendado' })));
 }));
 
-// "Já sou cliente": procura pelo WhatsApp
+// "Já sou cliente": procura pelo WhatsApp. Não dá acesso: só mostra o nome curto e se já tem senha.
 r.post('/identificar', ah(async (req, res) => {
-  const phone = lookupPhone(req.body.phone);
-  const { rows } = await db.query('SELECT * FROM clients WHERE phone = $1', [phone]);
-  if (!rows[0]) return res.status(404).json({ error: 'Não achamos esse número.' });
-  const client = repo.mapClient(rows[0]);
-  res.json({ client, token: signClient(client.id) });
+  senha.freio(req, 'identificar', 40, 10);
+  const c = await senha.porFone(lookupPhone(req.body.phone));
+  if (!c) return res.status(404).json({ error: 'Não achamos esse número.' });
+  res.json(senha.achado(c));
 }));
+
+// Entrar com WhatsApp e senha
+r.post('/entrar', ah(async (req, res) => {
+  res.json(await senha.entrar(req, lookupPhone(req.body.phone), req.body.senha));
+}));
+
+// Código de 6 números no WhatsApp: primeiro acesso, esqueci a senha ou trocar a senha
+r.post('/codigo', ah(async (req, res) => {
+  const tokenId = await readClient(req);
+  let c;
+  if (tokenId) { const { rows } = await db.query('SELECT * FROM clients WHERE id = $1', [tokenId]); c = rows[0]; }
+  else c = await senha.porFone(lookupPhone(req.body.phone));
+  if (!c) fail(404, 'Não achamos esse número.');
+  if (req.body.motivo === 'trocar' && !tokenId) fail(401, 'Entre de novo com seu WhatsApp e sua senha.');
+  res.json(await senha.mandarCodigo(req, c, req.body.motivo, await repo.getSettings()));
+}));
+r.post('/codigo/conferir', ah(async (req, res) => {
+  const c = await senha.porFone(lookupPhone(req.body.phone));
+  if (!c) fail(404, 'Não achamos esse número.');
+  res.json(await senha.conferir(req, c, req.body.codigo));
+}));
+// Criar ou trocar a senha (com a chave do código certo)
+r.post('/senha', ah(async (req, res) => {
+  const c = await senha.porFone(lookupPhone(req.body.phone));
+  if (!c) fail(404, 'Não achamos esse número.');
+  res.json(await senha.salvar(c, req.body.chave, req.body.senha, await readClient(req)));
+}));
+
+/** Cadastro novo pelo site: WhatsApp que já tem cadastro vai para "entrar com a senha". */
+async function novoCliente(c, name, phone, hash) {
+  const { rows } = await c.query(
+    'INSERT INTO clients (name, phone, created_at, senha_hash, senha_em) VALUES ($1, $2, $3, $4, $3) ON CONFLICT (phone) DO NOTHING RETURNING *',
+    [name, phone, today(), hash]);
+  if (rows[0]) return repo.mapClient(rows[0]);
+  const ja = await c.query('SELECT * FROM clients WHERE phone = $1', [phone]);
+  fail(409, 'Esse WhatsApp já tem cadastro.', 'ja_cliente', senha.achado(ja.rows[0]));
+}
+async function dadosNovo(body) {
+  const name = cleanName(body.name), phone = cleanPhone(body.phone);
+  return { name, phone, hash: await senha.hashNovo(body.senha, phone) };
+}
 
 // Confirmar agendamento
 r.post('/agendar', ah(async (req, res) => {
   const { date, time, serviceId, serviceIds } = req.body;
-  const tokenClientId = readClient(req);
+  const tokenClientId = await readClient(req);
+  const novo = tokenClientId ? null : await dadosNovo(req.body);
   const device = guard.deviceOf(req);
   const ipHash = guard.ipHashOf(req);
   const result = await db.tx(async (c) => {
@@ -58,7 +100,7 @@ r.post('/agendar', ah(async (req, res) => {
       if (!rows[0]) fail(401, 'Seu cadastro não foi encontrado. Entre de novo com seu WhatsApp.');
       client = repo.mapClient(rows[0]);
     } else {
-      client = await findOrCreateClient(c, cleanName(req.body.name), cleanPhone(req.body.phone));
+      client = await novoCliente(c, novo.name, novo.phone, novo.hash);
     }
     await guard.checkDevice(c, settings, device, ipHash, client);
     if (Agenda.isDate(date)) await guard.checkClient(c, settings, client, date);
@@ -75,7 +117,7 @@ r.post('/agendar', ah(async (req, res) => {
     id: result.notif.id, type: 'novo', at: result.notif.created_at,
     appointment: result.appt, clientName: result.client.name,
   });
-  res.status(201).json({ appointment: result.appt, client: result.client, token: signClient(result.client.id) });
+  res.status(201).json({ appointment: result.appt, client: result.client, token: signClient(result.client.id, result.client.ver) });
 }));
 
 // ----- Área "Meus horários" e "Perfil" -----
@@ -91,7 +133,7 @@ r.get('/me', requireClient, ah(async (req, res) => {
 
 // Sininho: avisos da barbearia. Sem login, só os avisos para todos.
 r.get('/avisos', ah(async (req, res) => {
-  res.json(await avisos.lista(readClient(req)));
+  res.json(await avisos.lista(await readClient(req)));
 }));
 r.post('/avisos/lidos', requireClient, ah(async (req, res) => {
   await avisos.lidos(req.clientId, req.body.ids);
@@ -189,7 +231,8 @@ r.post('/espera', ah(async (req, res) => {
   if (!espera.ativa(settings)) fail(400, 'A lista de espera não está disponível agora. Escolha outro dia com vaga.');
   if (!Agenda.isDate(date) || date < today()) fail(400, 'Escolha um dia válido.');
   if (date < settings.bookFrom || date > settings.bookTo) fail(400, 'Essa data ainda não está aberta para agendamento.');
-  const tokenClientId = readClient(req);
+  const tokenClientId = await readClient(req);
+  const novo = tokenClientId ? null : await dadosNovo(req.body);
   const result = await db.tx(async (c) => {
     const conta = await contaDe(c, serviceIds);
     const blocked = await repo.getBlocked(c, date);
@@ -201,7 +244,7 @@ r.post('/espera', ah(async (req, res) => {
       if (!rows[0]) fail(401, 'Seu cadastro não foi encontrado. Entre de novo com seu WhatsApp.');
       client = repo.mapClient(rows[0]);
     } else {
-      client = await findOrCreateClient(c, cleanName(req.body.name), cleanPhone(req.body.phone));
+      client = await novoCliente(c, novo.name, novo.phone, novo.hash);
     }
     if (client.blocked) fail(403, 'Não foi possível entrar na lista pelo site. Fale direto com a barbearia.');
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['cli:' + client.id]);
@@ -224,7 +267,7 @@ r.post('/espera', ah(async (req, res) => {
     const { rows: w } = await c.query(`SELECT w.*, ${espera.POS_SQL} FROM waitlist w WHERE w.id = $1`, [ins[0].id]);
     return { client, espera: repo.mapEspera(w[0]) };
   });
-  res.status(201).json({ espera: result.espera, client: result.client, token: signClient(result.client.id) });
+  res.status(201).json({ espera: result.espera, client: result.client, token: signClient(result.client.id, result.client.ver) });
 }));
 
 /** Mudar o pedido (período e serviços) sem perder o lugar na fila: a data de entrada não muda. */

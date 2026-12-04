@@ -14,10 +14,14 @@ const mapSettings = (r) => ({
   waitOn: r.wait_on !== false, waitMin: Number(r.wait_min) || 60,
 });
 const mapService = (r) => ({ id: String(r.id), name: r.name, price: r.price, dur: r.duration });
-const mapClient = (r) => ({
+// "ver" (versão da senha) vai junto sem aparecer no JSON: serve só para assinar o acesso do cliente
+const mapClient = (r) => Object.defineProperty(mapClient0(r), 'ver', { value: Number(r.senha_ver) || 0, enumerable: false });
+const mapClient0 = (r) => ({
   id: String(r.id), name: r.name, phone: r.phone, since: r.created_at,
   blocked: !!r.blocked, blockedReason: r.blocked_reason || '',
   perDay: r.per_day > 1 ? Number(r.per_day) : null,
+  temSenha: !!r.senha_hash, senhaEm: r.senha_em || null,
+  senha: r.senha_hash ? { em: r.senha_em } : null, // painel: só se tem e quando (nunca a senha)
 });
 const mapAppt = (r) => ({
   id: String(r.id), date: r.date, time: r.time, clientId: String(r.client_id),

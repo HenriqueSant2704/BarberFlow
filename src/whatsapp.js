@@ -151,7 +151,7 @@ async function disconnect() {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Manda uma mensagem de texto para um celular brasileiro (só os números, com DDD). */
-async function send(phone, text) {
+async function send(phone, text, opts = {}) {
   if (st.state !== 'on' || !sock) throw new Error('O WhatsApp dos lembretes está desconectado.');
   const d = String(phone || '').replace(/\D/g, '');
   if (d.length < 10) throw new Error('Telefone do cliente incompleto.');
@@ -159,10 +159,12 @@ async function send(phone, text) {
   const [r] = await sock.onWhatsApp('55' + d);
   if (!r || !r.exists) throw new Error('Esse número não tem WhatsApp.');
   const jid = r.jid;
-  // Mostra "digitando…" por alguns segundos, como uma pessoa faria.
-  await sock.sendPresenceUpdate('composing', jid).catch(() => {});
-  await wait(1500 + Math.min(4000, text.length * 25));
-  await sock.sendPresenceUpdate('paused', jid).catch(() => {});
+  // Mostra "digitando…" por alguns segundos, como uma pessoa faria (o código de senha vai na hora).
+  if (!opts.rapido) {
+    await sock.sendPresenceUpdate('composing', jid).catch(() => {});
+    await wait(1500 + Math.min(4000, text.length * 25));
+    await sock.sendPresenceUpdate('paused', jid).catch(() => {});
+  }
   await sock.sendMessage(jid, { text });
 }
 
