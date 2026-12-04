@@ -22,6 +22,8 @@
     errs: {}, notFound: false, cancelAsk: null, lastBooking: null, done: false, busyAction: false, calMonth: null, step: 1, stepDir: 0, abre: {},
     remarca: null, antes: null, detalhe: null, esp: null, acao: 'agendar', espSai: null,
     espVer: null, espTroca: null, hpg: 1, // pedido aberto da lista de espera, pedido trocando de dia, página do histórico
+    newPw: '', verPw: false, // senha do cadastro novo e o "olhinho" para ver o que digitou
+    ac: null, // entrar na conta: { step, ctx, phone, nome, ini, zap, temSenha, codigo, motivo, pw, cod, chave, restam, reenvia, manual }
   };
   const MAX_SVCS = 4;
   let MYESP = []; // pedidos na lista de espera
@@ -261,9 +263,15 @@
         <div class="ini-acoes" style="margin-top:16px"><button type="button" class="btn-claro" data-a="tab" data-t="agendar">${ic('cal', 18)}Agendar meu horário</button></div>
         <div class="bv-selos"><span>${ic('clock', 14)}Sem fila</span><span>${ic('check', 14)}Pague na barbearia</span></div></div>
         <div class="ini-selo" aria-hidden="true">${st.logo ? `<img src="${esc(st.logo)}" alt="">` : `<span>${esc(initials(st.shopName.replace(/barbearia/i, '').trim() || st.shopName) || 'B')}</span><small>Barbearia</small>`}</div></section>
-      ${avisoIni()}${prox}${espIni}
+      ${avisoSenha()}${avisoIni()}${prox}${espIni}
       <div class="ini-grid"><div class="col">${carousel}</div><div class="col">${infos}</div></div>
     </div>`;
+  }
+  /** No Início: cliente que entrou antes de existir senha vê o convite para criar a dele. */
+  function avisoSenha() {
+    if (!ME || ME.temSenha) return '';
+    return `<button type="button" class="ini-aviso ini-senha" data-a="ac-perfil" data-v="primeiro"><span class="av-ico" data-k="ouro">${ic('lock', 17)}</span>
+      <span><small>${ic('shield', 12)}Proteja seus horários</small><b>Crie sua senha</b><span>Leva 1 minuto. Assim ninguém entra com o seu WhatsApp.</span></span>${ic('right', 18)}</button>`;
   }
   /** No Início: o aviso mais recente que é só para este cliente e ainda não foi lido. */
   function avisoIni() {
@@ -411,9 +419,10 @@
     if (V.sheet === 'espera') return folha(anim, ...sheetEspera());
     if (V.sheet === 'espdet') return folha(anim, ...sheetEspDet());
     if (V.sheet === 'remarca') return folha(anim, ...sheetRemarca());
+    if (V.sheet === 'acesso' && V.ac) { const [at, as, ab] = sheetAcesso(); const vt = (ab.match(/^<button type="button" class="volta-topo"[\s\S]*?<\/button>/) || [''])[0]; return folha(anim, at, as, vt + (V.ac.ctx === 'sheet' ? mini : '') + ab.slice(vt.length), 'f-acesso'); }
     if (V.sheet === 'quem') {
       t = 'Quase lá! Quem é você?'; sub = 'Escolha uma opção para finalizar.';
-      body = `<div class="opcoes"><button type="button" class="opcao" data-a="who" data-w="cliente"><span class="ico-k">${ic('userok', 24)}</span><div><b>Já sou cliente</b><br><small>Digito meu WhatsApp e pronto</small></div></button>
+      body = `<div class="opcoes"><button type="button" class="opcao" data-a="who" data-w="cliente"><span class="ico-k">${ic('userok', 24)}</span><div><b>Já sou cliente</b><br><small>Entro com meu WhatsApp e minha senha</small></div></button>
         <button type="button" class="opcao" data-a="who" data-w="novo"><span class="ico-k">${ic('userplus', 24)}</span><div><b>Primeira vez aqui</b><br><small>Faço um cadastro rapidinho</small></div></button></div>`;
     } else if (V.sheet === 'cliente') {
       t = 'Digite seu WhatsApp'; sub = 'Seu nome aparece sozinho.';
@@ -421,10 +430,12 @@
         ${V.notFound ? `<div class="faixa pisca" data-t="aviso" id="nao-achou"><span class="f-ico">${ic('alert', 18)}</span><div><strong>Não encontramos esse número</strong><p>Confira se digitou certo ou faça seu cadastro em poucos segundos.</p><button type="button" class="btn p" style="margin-top:10px" data-a="to-new">${ic('userplus', 16)}Fazer meu cadastro</button></div></div>` : ''}
         <button type="submit" class="btn pri bloco-btn" ${wait ? 'disabled' : ''}>${wait ? 'Procurando…' : `${ic('arrow', 18)}Continuar`}</button></form>`;
     } else if (V.sheet === 'novo') {
-      t = 'Primeira vez aqui? Bem-vindo!'; sub = 'Só precisamos do seu nome e WhatsApp.';
+      t = 'Primeira vez aqui? Bem-vindo!'; sub = 'Seu nome, seu WhatsApp e uma senha. Pronto.';
       body = `<form class="form-g" data-f="novo" novalidate>${field('n-name', 'Nome e sobrenome', 'user', V.newName, V.errs.name, 'autocomplete="name" placeholder="Ex.: João Silva" data-in="n-name"')}
         ${field('n-phone', 'WhatsApp com DDD', 'phone', maskPhone(V.newPhone), V.errs.phone, 'inputmode="tel" autocomplete="tel" placeholder="(11) 97425-8136" data-in="n-phone"')}
-        <div class="muted" style="font-size:12.5px">Usamos seu WhatsApp só para falar sobre seus horários${espera ? ' e avisar quando vagar' : S.remind && S.remind.on ? ' e mandar o lembrete no dia' : ''}.</div>
+        ${campoSenha('n-pw', 'Crie uma senha', V.newPw, V.errs.pw, 'n-pw', 'new-password')}
+        ${regras('n', V.newPw, V.newPhone)}
+        <div class="muted" style="font-size:12.5px">A senha protege seus horários: só você consegue mudar ou cancelar. Usamos seu WhatsApp só para falar sobre seus horários${espera ? ' e avisar quando vagar' : S.remind && S.remind.on ? ' e mandar o lembrete no dia' : ''}.</div>
         <button type="submit" class="btn verde bloco-btn" ${wait ? 'disabled' : ''}>${wait ? (espera ? 'Entrando na lista…' : 'Agendando…') : `${ic('check', 18)}${espera ? 'Cadastrar e entrar na lista' : 'Cadastrar e confirmar'}`}</button></form>`;
     } else {
       t = 'Tudo certo?'; sub = 'Confira e confirme o seu horário.';
@@ -438,6 +449,76 @@
       : V.sheet === 'quem' && espera ? `<button type="button" class="volta-topo" data-a="espera-volta">${ic('left', 16)}Voltar</button>` : '';
     return folha(anim, t, sub, back + mini + body);
   }
+  // ===== Senha: entrar, criar no primeiro acesso, esqueci e trocar (código no WhatsApp) =====
+  function campoSenha(id, label, value, err, dataIn, auto) {
+    const ver = V.verPw;
+    return `<div class="campo"><label for="${id}">${label}</label><div class="entrada senha ${err ? 'erro' : ''}" id="e-${id}">${ic('lock', 18)}<input id="${id}" type="${ver ? 'text' : 'password'}" value="${esc(value || '')}" autocomplete="${auto}" data-in="${dataIn}" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${auto === 'new-password' ? 'Mínimo 6 letras ou números' : 'Sua senha'}">
+      <button type="button" class="olho" data-a="ver-senha" aria-label="${ver ? 'Esconder a senha' : 'Mostrar a senha'}" aria-pressed="${ver}" title="${ver ? 'Esconder' : 'Mostrar'}">${ic(ver ? 'eyeoff' : 'eye', 18)}</button></div>${err ? `<div class="erro-campo" role="alert">${ic('alert', 16)}${esc(err)}</div>` : ''}</div>`;
+  }
+  const regrasLi = (v, phone) => A.senhaRegras(v, phone).map(([t, ok]) => `<li class="${ok ? 'ok' : ''}"><i>${ic('check', 10)}</i>${t}</li>`).join('');
+  const regras = (k, v, phone) => `<ul class="regras" id="regras-${k}" aria-live="polite">${regrasLi(v, phone)}</ul>`;
+  function codigoBox() {
+    const a = V.ac; const c = a.cod || '';
+    return `<div class="codigo ${V.errs.cod ? 'erro' : ''}" id="e-ac-cod"><input id="ac-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" data-in="ac-cod" value="${esc(c)}" aria-label="Código de 6 números">
+      <div class="cod-cx" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map((i) => `<span class="${i === Math.min(c.length, 5) ? 'at' : ''}">${c[i] || ''}</span>`).join('')}</div></div>
+      ${V.errs.cod ? `<div class="erro-campo" role="alert">${ic('alert', 16)}${esc(V.errs.cod)}</div>` : ''}`;
+  }
+  const falta = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function sheetAcesso() {
+    const a = V.ac; const wait = V.busyAction; const nome1 = first(a.nome);
+    const quem = `<div class="achou ac-quem"><span class="av">${esc(a.ini)}</span><div><small>${a.ctx === 'perfil' ? 'Sua conta' : 'Encontramos você!'}</small><b>${esc(a.nome)}</b><span class="ac-zap">${ic('whats', 13)}${esc(a.zap)}</span></div></div>`;
+    const outro = a.ctx === 'perfil' ? '' : `<button type="button" class="link ac-link" data-a="ac-outro">Não é você? Usar outro número</button>`;
+    const btn = (txt, icone, cls = 'pri', tipo = 'submit', extra = '') => `<button type="${tipo}" class="btn ${cls} bloco-btn" ${wait ? 'disabled' : ''} ${extra}>${wait ? 'Só um instante…' : `${ic(icone, 18)}${txt}`}</button>`;
+    const volta = (para, txt = 'Voltar') => `<button type="button" class="volta-topo" data-a="ac-ir" data-v="${para}">${ic('left', 16)}${txt}</button>`;
+    const zapBarb = (msg) => (S.settings.phone ? `<a class="btn bloco-btn" href="${waLink(msg)}" target="_blank" rel="noopener">${ic('whats', 18)}Pedir o código à barbearia</a>` : '');
+    if (a.step === 'senha') {
+      return [`Olá, ${esc(nome1)}!`, 'Digite sua senha para entrar.', `${a.ctx === 'sheet' ? volta('fone') : ''}${quem}
+        <form class="form-g" data-f="ac-senha" novalidate>${campoSenha('ac-pw', 'Sua senha', a.pw, V.errs.pw, 'ac-pw', 'current-password')}
+          ${btn('Entrar', 'arrow')}</form>
+        <div class="ac-rodape"><button type="button" class="link" data-a="ac-ir" data-v="esqueci">${ic('lock', 15)}Esqueci minha senha</button>${outro}</div>`];
+    }
+    if (a.step === 'primeiro') {
+      const passos = a.codigo ? [['whats', 'Mandamos um código', 'no seu WhatsApp'], ['phone', 'Você digita aqui', '6 números'], ['lock', 'Cria sua senha', 'e pronto']] : null;
+      return ['Crie sua senha', 'O site agora tem senha. Assim só você mexe nos seus horários.', `${a.ctx === 'sheet' ? volta('fone') : ''}${quem}
+        ${passos ? `<ol class="ac-passos">${passos.map(([i, b, s2], k) => `<li><span class="ico-k">${ic(i, 17)}</span><b>${k + 1}. ${b}</b><small>${s2}</small></li>`).join('')}</ol>
+          ${btn('Mandar código no WhatsApp', 'whats', 'pri', 'button', 'data-a="ac-manda" data-m="primeiro"')}
+          <p class="ac-nota">${ic('info', 14)}O código chega no número <b>${esc(a.zap)}</b>. É só na primeira vez.</p>`
+        : `<div class="faixa" data-t="info"><span class="f-ico">${ic('lock', 16)}</span><div><strong>É rapidinho</strong><p>Crie agora uma senha. Nas próximas vezes você entra com o WhatsApp e ela.</p></div></div>
+          ${btn('Criar minha senha', 'lock', 'pri', 'button', 'data-a="ac-ir" data-v="nova"')}`}
+        ${a.ctx === 'perfil' ? '' : `<div class="ac-rodape">${outro}</div>`}`];
+    }
+    if (a.step === 'esqueci' || a.step === 'trocar') {
+      const tr = a.step === 'trocar';
+      return [tr ? 'Trocar senha' : 'Esqueceu a senha?', tr ? 'Para sua segurança, a troca é confirmada com um código no seu WhatsApp.' : 'Sem problema. Mandamos um código para o seu WhatsApp e você cria outra.', `${tr ? '' : volta('senha', 'Lembrei a senha')}${quem}
+        <div class="ac-seg"><span class="ico-k">${ic('shield', 20)}</span><p>Mesmo que alguém descubra sua senha, <b>só quem está com o seu WhatsApp</b> consegue trocar.</p></div>
+        ${btn('Mandar código no WhatsApp', 'whats', 'pri', 'button', `data-a="ac-manda" data-m="${tr ? 'trocar' : 'esqueci'}"`)}`];
+    }
+    if (a.step === 'semzap') {
+      const msg = `Olá! Sou ${a.nome} e preciso de um código para ${a.motivo === 'trocar' ? 'trocar' : 'criar'} minha senha no site.`;
+      return ['O código não pode ser enviado agora', 'O WhatsApp da barbearia está fora do ar neste momento.', `${volta(a.motivo === 'trocar' ? 'trocar' : 'esqueci')}
+        <div class="faixa" data-t="aviso"><span class="f-ico">${ic('whats', 18)}</span><div><strong>Peça o código à barbearia</strong><p>O barbeiro gera um código para você no sistema e te passa. Ele vale por 30 minutos e só uma vez.</p></div></div>
+        ${zapBarb(msg)}
+        <button type="button" class="btn pri bloco-btn" data-a="ac-ir" data-v="codigo-manual">${ic('check', 18)}Já tenho o código</button>`];
+    }
+    if (a.step === 'codigo') {
+      const resta = (a.reenvia || 0) - Date.now();
+      const msg = `Olá! Sou ${a.nome} e o código para ${a.motivo === 'trocar' ? 'trocar' : 'criar'} minha senha não chegou no WhatsApp.`;
+      return ['Digite o código', a.manual ? 'Digite os 6 números que a barbearia te passou.' : `Mandamos 6 números para o WhatsApp <b>${esc(a.zap)}</b>. Vale por 10 minutos.`, `${volta(a.manual ? 'semzap' : a.motivo === 'primeiro' ? 'primeiro' : a.motivo)}
+        <form class="form-g" data-f="ac-codigo" novalidate>${codigoBox()}${btn('Confirmar código', 'check')}</form>
+        ${a.manual ? '' : `<div class="ac-rodape"><span class="ac-reenvia" id="ac-reenvia">${resta > 0 ? `Reenviar código em <b class="num">${falta(resta)}</b>` : `<button type="button" class="link" data-a="ac-manda" data-m="${a.motivo}">${ic('repeat', 15)}Mandar de novo</button>`}</span>
+          ${S.settings.phone ? `<a class="link" href="${waLink(msg)}" target="_blank" rel="noopener">${ic('whats', 15)}Não chegou? Fale com a barbearia</a>` : ''}</div>`}`];
+    }
+    if (a.step === 'nova') {
+      const tr = a.motivo === 'trocar';
+      return [tr || a.motivo === 'esqueci' ? 'Crie a senha nova' : 'Crie sua senha', a.chave ? `${ic('check', 14)} Código confirmado. Agora escolha uma senha fácil de lembrar e difícil de adivinhar.` : 'Escolha uma senha fácil de lembrar e difícil de adivinhar.', `${a.chave ? '' : volta('primeiro')}
+        <form class="form-g" data-f="ac-nova" novalidate>${campoSenha('ac-pw', tr || a.motivo === 'esqueci' ? 'Senha nova' : 'Sua senha', a.pw, V.errs.pw, 'ac-pw', 'new-password')}
+          ${regras('ac', a.pw, a.phone)}
+          ${tr || a.motivo === 'esqueci' ? `<p class="ac-nota">${ic('shield', 14)}Por segurança, sua conta é fechada nos outros celulares e computadores. Lá, é só entrar de novo com a senha nova.</p>` : ''}
+          ${btn(tr ? 'Salvar senha nova' : 'Salvar senha e entrar', 'check', 'verde')}</form>`];
+    }
+    return ['', '', ''];
+  }
+
   function folha(anim, t, sub, body, cls = '') {
     return `<div class="overlay ${anim ? 'nova' : ''}" data-a="sheet-close"></div><div class="folha ${cls} ${anim ? 'nova' : ''}" role="dialog" aria-modal="true" aria-label="${esc(t)}"><span class="alca"></span>
       <div class="folha-topo"><div><h3>${t}</h3>${sub ? `<p class="sub">${sub}</p>` : ''}</div><button type="button" class="btn-icone" data-a="sheet-close" aria-label="Fechar">${ic('x', 18)}</button></div>
@@ -614,7 +695,7 @@
   // ===== Entrar com o WhatsApp =====
   function entry(title, sub) {
     return `<div class="pagina-t"><h1>${title}</h1><p>${sub}</p></div>
-      <form class="cartao entrar" data-f="entry" novalidate><div class="vazio" style="padding:10px 0 18px"><span class="ico-k">${ic('phone', 26)}</span><h4>Entre com seu WhatsApp</h4><p>Use o número que você usou para agendar. Não precisa de senha.</p></div>
+      <form class="cartao entrar" data-f="entry" novalidate><div class="vazio" style="padding:10px 0 18px"><span class="ico-k">${ic('phone', 26)}</span><h4>Entre na sua conta</h4><p>Digite o WhatsApp que você usou para agendar. Depois, sua senha.</p></div>
         <div class="form-g">${field('e-phone', 'WhatsApp', 'phone', maskPhone(V.phone), V.errs.entry, 'inputmode="tel" autocomplete="tel" placeholder="(11) 97425-8136" data-in="c-phone"')}
         <button type="submit" class="btn pri bloco-btn" ${V.busyAction ? 'disabled' : ''}>${V.busyAction ? 'Procurando…' : `${ic('arrow', 18)}Entrar`}</button></div></form>`;
   }
@@ -736,14 +817,26 @@
 
   // ===== Perfil =====
   function vPerfil() {
-    if (!ME) return entry('Meu perfil', 'Seus dados de contato.');
+    if (!ME) return entry('Meu perfil', 'Seus dados de contato e sua senha.');
     const done = MYAP.filter((a) => a.status === 'realizado').length;
     const since = A.parse(ME.since);
     return `<div class="perfil-c"><div class="perfil-topo"><span class="av">${esc(initials(ME.name))}</span><div><b>${esc(ME.name)}</b><small>Cliente desde ${MESES[since.getMonth()]} de ${since.getFullYear()} · ${done} visita${done === 1 ? '' : 's'}</small></div></div>
       <form class="cartao form-g" data-f="perfil" novalidate><div class="cartao-topo" style="margin:0"><h3><span class="ico-k">${ic('user', 17)}</span>Meus dados</h3></div>
         ${field('p-name', 'Nome e sobrenome', 'user', V.pName ?? ME.name, V.errs.name, 'autocomplete="name" data-in="p-name"')}
         ${field('p-wa', 'WhatsApp', 'phone', maskPhone(V.pPhone ?? ME.phone), V.errs.phone, 'inputmode="tel" autocomplete="tel" data-in="p-wa"')}
-        <div class="acoes"><button type="submit" class="btn pri" ${V.busyAction ? 'disabled' : ''}>${ic('check', 17)}Salvar alterações</button><button type="button" class="btn" data-a="logout">${ic('out', 17)}${MOBILE.matches ? 'Sair deste celular' : 'Sair deste computador'}</button></div></form></div>`;
+        <div class="acoes"><button type="submit" class="btn pri" ${V.busyAction ? 'disabled' : ''}>${ic('check', 17)}Salvar alterações</button></div></form>
+      ${cartaoSenha()}
+      <button type="button" class="btn perfil-sair" data-a="logout">${ic('out', 17)}${MOBILE.matches ? 'Sair deste celular' : 'Sair deste computador'}</button></div>`;
+  }
+  /** Perfil: a senha do site (criar, se ainda não tem, ou trocar com código no WhatsApp). */
+  function cartaoSenha() {
+    const tem = ME.temSenha; const em = ME.senhaEm ? A.parse(String(ME.senhaEm).slice(0, 10)) : null;
+    return `<section class="cartao senha-c ${tem ? '' : 'falta'}"><div class="cartao-topo" style="margin:0"><h3><span class="ico-k">${ic('lock', 17)}</span>Senha</h3>${tem ? '<span class="pilula" data-k="verde">Protegida</span>' : '<span class="pilula" data-k="laranja">Sem senha</span>'}</div>
+      ${tem ? `<div class="senha-l"><span class="pontos" aria-hidden="true">••••••••</span><div><b>Sua senha está guardada</b><small>${em ? `Criada ou trocada em ${em.getDate()} de ${MESES[em.getMonth()]}. ` : ''}Ninguém da barbearia vê sua senha.</small></div></div>
+        <button type="button" class="btn" data-a="ac-perfil" data-v="trocar">${ic('repeat', 17)}Trocar senha</button>
+        <p class="ac-nota">${ic('whats', 14)}Para trocar, mandamos um código para o seu WhatsApp ${esc(A.zapOculto(ME.phone))}.</p>`
+      : `<p class="senha-falta">Crie uma senha para que ninguém mais consiga entrar com o seu WhatsApp e mexer nos seus horários.</p>
+        <button type="button" class="btn pri" data-a="ac-perfil" data-v="primeiro">${ic('lock', 17)}Criar minha senha</button>`}</section>`;
   }
 
   // ----- ações -----
@@ -880,7 +973,7 @@
   async function book() {
     const body = { date: V.date, time: V.time, serviceIds: [...V.svcs], serviceId: V.svcs[0] };
     const tr = trocaEsp(); if (tr) body.trocaEspera = tr.id; // marcou com vaga: sai da fila antiga
-    if (!ME) { body.name = A.tidyName(V.newName); body.phone = digits(V.newPhone); }
+    if (!ME) { body.name = A.tidyName(V.newName); body.phone = digits(V.newPhone); body.senha = V.newPw; }
     if (podeFamilia() && V.para === 'outro') {
       const nome = String(V.paraNome || '').trim().replace(/\s+/g, ' ');
       if (nome.length < 2) { V.errs = { para: 'Digite o nome de quem vai cortar.' }; render(true); alerta('aviso', 'Para quem é o horário?', 'Digite o nome de quem vai cortar, ou escolha "Para mim".'); marcar('#e-para-n', 'aviso'); return; }
@@ -891,7 +984,7 @@
       const d = await api('POST', '/api/public/agendar', body, { ...authH(), ...(dev ? { 'X-Device': dev } : {}) });
       store.set(TOKEN_KEY, d.token);
       await Promise.all([loadMe(), loadBusy()]);
-      Object.assign(V, { lastBooking: d.appointment.id, sheet: null, tab: 'ok', newName: '', newPhone: '', paraNome: '', done: true, errs: {}, antes: null, espTroca: null });
+      Object.assign(V, { lastBooking: d.appointment.id, sheet: null, tab: 'ok', newName: '', newPhone: '', newPw: '', verPw: false, paraNome: '', done: true, errs: {}, antes: null, espTroca: null });
       setTimeout(() => alerta('ok', 'Agendado com sucesso!', `${cap(longDate(d.appointment.date))} às ${d.appointment.time}. Te esperamos!${tr ? ` Você saiu da lista de espera de ${diaCurto(tr.date)}.` : ''}`), 50);
     } catch (err) {
       if (err.status === 409) {
@@ -905,6 +998,7 @@
         return;
       }
       if (err.status === 401) { store.set(TOKEN_KEY, null); ME = null; MYAP = []; V.sheet = 'quem'; setTimeout(() => alerta('aviso', 'Entre de novo', err.message), 50); return; }
+      if (err.code === 'ja_cliente') { jaCliente(err); return; }
       if (err.code === 'limite_dia' && S.settings.phone) {
         // Quer marcar para os filhos também? O barbeiro libera na ficha dele.
         const msg = `Olá! Sou ${ME ? ME.name : 'cliente'} e quero marcar mais de um horário no mesmo dia (para mim e para minha família). Pode liberar para mim?`;
@@ -942,17 +1036,18 @@
     const e = V.esp; if (!e) return;
     const body = { date: e.date, period: e.per, serviceIds: [...e.svcs] };
     const tr = trocaEsp(); if (tr) body.trocaEspera = tr.id; // trocando o dia: sai da fila antiga junto
-    if (!ME) { body.name = A.tidyName(V.newName); body.phone = digits(V.newPhone); }
+    if (!ME) { body.name = A.tidyName(V.newName); body.phone = digits(V.newPhone); body.senha = V.newPw; }
     const dev = deviceId();
     try {
       const d = await api('POST', '/api/public/espera', body, { ...authH(), ...(dev ? { 'X-Device': dev } : {}) });
       store.set(TOKEN_KEY, d.token);
       await loadMe();
-      Object.assign(V, { sheet: null, esp: null, acao: 'agendar', tab: 'horarios', newName: '', newPhone: '', errs: {}, espTroca: null, remarca: null, date: null, time: null, svcs: [] });
+      Object.assign(V, { sheet: null, esp: null, acao: 'agendar', tab: 'horarios', newName: '', newPhone: '', newPw: '', verPw: false, errs: {}, espTroca: null, remarca: null, date: null, time: null, svcs: [] });
       const ver = [{ r: 'Ver meu pedido', fn: () => { V.espVer = d.espera.id; V.espSai = null; V.sheet = 'espdet'; render(true); } }];
       setTimeout(() => alerta('ok', tr ? 'Pedido trocado de dia' : 'Você está na lista de espera', `${tr && tr.date !== d.espera.date ? `Você saiu da fila de ${diaCurto(tr.date)}. ` : ''}Você é o ${ord(d.espera.pos)} da fila de ${diaCurto(d.espera.date)}. Se vagar, a gente marca e te avisa no WhatsApp.`, ver, 7000), 50);
     } catch (err) {
       if (err.status === 401) { store.set(TOKEN_KEY, null); ME = null; MYAP = []; MYESP = []; V.sheet = 'quem'; setTimeout(() => alerta('aviso', 'Entre de novo', err.message), 50); return; }
+      if (err.code === 'ja_cliente') { jaCliente(err); return; }
       setTimeout(() => alerta('erro', 'Não deu para entrar na lista', err.message), 50);
     }
   }
@@ -976,8 +1071,7 @@
       run(async () => {
         try {
           const d = await api('POST', '/api/public/identificar', { phone: V.phone });
-          store.set(TOKEN_KEY, d.token); ME = d.client; await loadMe();
-          V.justId = true; V.sheet = V.acao === 'espera' ? 'espera' : 'confirma';
+          abreAcesso(d, 'sheet');
         } catch (err) {
           if (err.status !== 404) throw err;
           V.notFound = true;
@@ -987,8 +1081,8 @@
       return;
     }
     if (f === 'novo') {
-      const ne = A.nameError(V.newName), pe = A.phoneError(V.newPhone);
-      if (ne || pe) { V.errs = { name: ne, phone: pe }; render(true); alerta('erro', 'Confira seus dados', ne || pe); marcar(ne ? '#e-n-name' : '#e-n-phone'); return; }
+      const ne = A.nameError(V.newName), pe = A.phoneError(V.newPhone), se = A.senhaError(V.newPw, V.newPhone);
+      if (ne || pe || se) { V.errs = { name: ne, phone: pe, pw: se }; render(true); alerta('erro', se && !ne && !pe ? 'Confira sua senha' : 'Confira seus dados', ne || pe || se); marcar(ne ? '#e-n-name' : pe ? '#e-n-phone' : '#e-n-pw'); return; }
       V.errs = {}; V.newName = A.tidyName(V.newName);
       run(V.acao === 'espera' ? entrarEspera : book);
       return;
@@ -1000,12 +1094,42 @@
       run(async () => {
         try {
           const d = await api('POST', '/api/public/identificar', { phone: V.phone });
-          store.set(TOKEN_KEY, d.token); await loadMe();
-          setTimeout(() => alerta('ok', `Olá, ${first(ME.name)}!`, 'Você entrou. Seus horários estão aqui.'), 30);
+          abreAcesso(d, 'entry');
         } catch (err) {
           if (err.status !== 404) throw err;
           setTimeout(() => { alerta('aviso', 'Não achamos esse número', 'Confira se digitou certo. Se é sua primeira vez, o cadastro é feito no primeiro agendamento.', [{ r: 'Agendar agora', fn: () => goTab('agendar') }]); marcar('#e-e-phone', 'aviso'); }, 30);
         }
+      });
+      return;
+    }
+    if (f === 'ac-senha') {
+      const a = V.ac;
+      if (!a.pw) { V.errs = { pw: 'Digite sua senha.' }; render(true); marcar('#e-ac-pw'); focusSheet(); return; }
+      V.errs = {};
+      run(async () => {
+        try {
+          const d = await api('POST', '/api/public/entrar', { phone: a.phone, senha: a.pw });
+          await entrou(d, 'entrou');
+        } catch (err) {
+          if (err.status === 401 || err.status === 429) {
+            const r = err.data && err.data.restam; a.pw = ''; a.restam = r;
+            V.errs = { pw: err.message };
+            setTimeout(() => { marcar('#e-ac-pw'); focusSheet(); if (err.status === 429) alerta('aviso', 'Muitas tentativas', err.message, [{ r: 'Esqueci minha senha', fn: () => acIr('esqueci') }], 8000); }, 30);
+            return;
+          }
+          throw err;
+        }
+      });
+      return;
+    }
+    if (f === 'ac-codigo') { confereCodigo(); return; }
+    if (f === 'ac-nova') {
+      const a = V.ac; const se = A.senhaError(a.pw, a.phone);
+      if (se) { V.errs = { pw: se }; render(true); alerta('erro', 'Escolha outra senha', se); marcar('#e-ac-pw'); focusSheet(); return; }
+      V.errs = {};
+      run(async () => {
+        const d = await api('POST', '/api/public/senha', { phone: a.phone, chave: a.chave || null, senha: a.pw }, authH());
+        await entrou(d, a.motivo);
       });
       return;
     }
@@ -1022,6 +1146,87 @@
     }
   }
   function toNew() { V.sheet = 'novo'; V.newPhone = V.phone; V.errs = {}; V.notFound = false; render(true); focusSheet(); }
+
+  // ----- Entrar na conta com senha -----
+  /** Achou o WhatsApp: pede a senha (ou, para quem ainda não tem, convida a criar). */
+  function abreAcesso(d, ctx) {
+    V.ac = { ctx, phone: digits(V.phone), nome: d.nome, ini: d.ini || initials(d.nome), zap: d.zap, temSenha: d.senha, codigo: d.codigo, step: d.senha ? 'senha' : 'primeiro', motivo: d.senha ? null : 'primeiro', pw: '', cod: '' };
+    V.verPw = false; V.errs = {}; V.sheet = 'acesso';
+    focusSheet();
+  }
+  /** Cadastro novo com um WhatsApp que já existe: leva para entrar com a senha. */
+  function jaCliente(err) {
+    const d = err.data || {};
+    V.phone = maskPhone(V.newPhone); V.newPw = '';
+    abreAcesso(d, 'sheet'); render(true);
+    setTimeout(() => alerta('info', 'Você já tem cadastro', d.senha ? 'Esse WhatsApp já é de um cliente. Entre com a sua senha.' : 'Esse WhatsApp já é de um cliente. Crie sua senha para continuar.'), 50);
+  }
+  function acIr(step) {
+    const a = V.ac; if (!a) return;
+    if (step === 'fone') { V.ac = null; V.sheet = 'cliente'; V.errs = {}; render(true); focusSheet(); return; }
+    if (step === 'codigo-manual') { Object.assign(a, { step: 'codigo', manual: true, cod: '' }); V.errs = {}; render(true); focusSheet(); return; }
+    if (step === 'esqueci' || step === 'trocar') a.motivo = step;
+    if (step === 'nova' && !a.chave) a.motivo = 'primeiro';
+    if (step === 'primeiro') a.motivo = 'primeiro';
+    a.step = step; a.pw = ''; a.cod = ''; a.manual = false; V.errs = {}; V.verPw = false;
+    render(true); focusSheet();
+  }
+  /** Manda o código de 6 números pelo WhatsApp dos lembretes. Se o WhatsApp está fora do ar, pede à barbearia. */
+  function mandaCodigo(motivo) {
+    const a = V.ac; if (!a) return;
+    run(async () => {
+      try {
+        const d = await api('POST', '/api/public/codigo', { phone: a.phone, motivo }, authH());
+        Object.assign(a, { step: 'codigo', motivo, cod: '', manual: false, reenvia: Date.now() + (d.reenviar || 60) * 1000 });
+        V.errs = {};
+        setTimeout(() => alerta('ok', 'Código enviado', `Confira o WhatsApp ${a.zap}. Pode levar alguns segundos.`), 30);
+        focusSheet();
+      } catch (err) {
+        if (err.code === 'sem_zap') { if (motivo === 'primeiro') { a.codigo = false; a.step = 'primeiro'; } else { a.motivo = motivo; a.step = 'semzap'; } return; }
+        if (err.code === 'espere' && err.data && err.data.reenviar) { Object.assign(a, { step: 'codigo', motivo, reenvia: Date.now() + err.data.reenviar * 1000 }); setTimeout(() => alerta('info', 'O código já foi enviado', err.message), 30); return; }
+        throw err;
+      }
+    });
+  }
+  function confereCodigo() {
+    const a = V.ac; const c = String(a.cod || '').replace(/\D/g, '');
+    if (c.length !== 6) { V.errs = { cod: 'Digite os 6 números do código.' }; render(true); marcar('#e-ac-cod'); focusSheet(); return; }
+    V.errs = {};
+    run(async () => {
+      try {
+        const d = await api('POST', '/api/public/codigo/conferir', { phone: a.phone, codigo: c }, authH());
+        Object.assign(a, { chave: d.chave, step: 'nova', pw: '', cod: '' }); V.verPw = false;
+        focusSheet();
+      } catch (err) {
+        if (err.status === 400 || err.status === 429 || err.status === 410) { a.cod = ''; V.errs = { cod: err.message }; setTimeout(() => { marcar('#e-ac-cod'); focusSheet(); }, 30); return; }
+        throw err;
+      }
+    });
+  }
+  /** Entrou (ou criou/trocou a senha): guarda o acesso e volta para onde a pessoa estava. */
+  async function entrou(d, como) {
+    const a = V.ac; store.set(TOKEN_KEY, d.token); await loadMe();
+    V.ac = null; V.verPw = false; V.errs = {};
+    const ola = `Olá, ${first(ME.name)}!`;
+    if (a.ctx === 'sheet') {
+      V.justId = true; V.sheet = V.acao === 'espera' ? 'espera' : 'confirma';
+      if (como !== 'entrou') setTimeout(() => alerta('ok', 'Senha criada', 'Agora é só confirmar o seu horário.'), 30);
+      return;
+    }
+    V.sheet = null;
+    const txt = como === 'entrou' ? [ola, 'Você entrou. Seus horários estão aqui.']
+      : como === 'trocar' ? ['Senha trocada', 'Pronto! Saímos da sua conta nos outros aparelhos. Use a senha nova da próxima vez.']
+        : como === 'esqueci' ? ['Senha nova criada', `${ola} Você já entrou com a senha nova.`]
+          : ['Senha criada', 'Pronto! Da próxima vez, entre com seu WhatsApp e essa senha.'];
+    setTimeout(() => alerta('ok', txt[0], txt[1]), 30);
+  }
+  // Contagem do "Reenviar código em 0:59"
+  setInterval(() => {
+    const el = document.getElementById('ac-reenvia'); const a = V.ac;
+    if (!el || !a || a.step !== 'codigo') return;
+    const r = (a.reenvia || 0) - Date.now();
+    if (r > 0) { const b = el.querySelector('b'); if (b) b.textContent = falta(r); } else if (el.querySelector('b')) render(true);
+  }, 1000);
   function goTab(t) {
     const de = V.tab;
     if (t !== 'agendar' && V.remarca) largaRemarca();
@@ -1052,7 +1257,7 @@
       case 'time': pickTime(el.dataset.t, el); break;
       case 'svc': pickSvc(el.dataset.id); break;
       case 'continue': goConfirm(); break;
-      case 'sheet-close': if (!V.busyAction) { V.sheet = null; V.errs = {}; V.cancelAsk = null; if (V.acao === 'espera') { V.acao = 'agendar'; V.esp = null; } render(true); } break;
+      case 'sheet-close': if (!V.busyAction) { V.sheet = null; V.ac = null; V.errs = {}; V.cancelAsk = null; if (V.acao === 'espera') { V.acao = 'agendar'; V.esp = null; } render(true); } break;
       case 'notme': store.set(TOKEN_KEY, null); ME = null; MYAP = []; MYESP = []; AVISOS = AVISOS.filter((n) => n.para === 'todos'); V.sheet = 'quem'; render(true); break;
       case 'det': V.detalhe = el.dataset.id; V.cancelAsk = null; V.deAvisos = false; V.sheet = 'detalhe'; render(true); break;
       case 'avisos': V.sheet = 'avisos'; V.avF = V.avF || 'todas'; V.apg = 1; render(true); break;
@@ -1078,9 +1283,24 @@
       case 'esp-sai-ok': { const id = el.dataset.id; run(async () => { await api('DELETE', `/api/public/me/espera/${id}`, null, authH()); V.espSai = null; V.sheet = null; await loadMe(); setTimeout(() => alerta('info', 'Você saiu da lista de espera', 'Quando quiser, é só entrar de novo.'), 30); }); break; }
       case 'who': V.sheet = el.dataset.w || 'quem'; V.errs = {}; V.notFound = false; render(true); focusSheet(); break;
       case 'to-new': toNew(); break;
+      case 'ver-senha': {
+        V.verPw = !V.verPw;
+        // troca só o campo (sem redesenhar a tela) e mantém o cursor no lugar
+        document.querySelectorAll('.entrada.senha').forEach((w) => { const i = w.querySelector('input'); i.type = V.verPw ? 'text' : 'password'; const b = w.querySelector('.olho'); b.innerHTML = ic(V.verPw ? 'eyeoff' : 'eye', 18); b.setAttribute('aria-pressed', V.verPw); b.setAttribute('aria-label', V.verPw ? 'Esconder a senha' : 'Mostrar a senha'); });
+        const i = el.closest('.entrada').querySelector('input'); i.focus(); break;
+      }
+      case 'ac-ir': acIr(el.dataset.v); break;
+      case 'ac-outro': acIr('fone'); break;
+      case 'ac-manda': mandaCodigo(el.dataset.m); break;
+      case 'ac-perfil': {
+        // Perfil e Início: criar a senha (quem ainda não tem) ou trocar (com código no WhatsApp)
+        const tr = el.dataset.v === 'trocar';
+        V.ac = { ctx: 'perfil', phone: ME.phone, nome: ME.name, ini: initials(ME.name), zap: A.zapOculto(ME.phone), temSenha: ME.temSenha, codigo: true, step: tr ? 'trocar' : 'primeiro', motivo: tr ? 'trocar' : 'primeiro', pw: '', cod: '' };
+        V.errs = {}; V.verPw = false; V.sheet = 'acesso'; render(true); break;
+      }
       case 'confirm': run(book); break;
       case 'para': V.para = el.dataset.v; V.errs = {}; render(true); if (V.para === 'outro') setTimeout(() => { const i = $('#para-n'); if (i) i.focus(); }, 30); break;
-      case 'logout': store.set(TOKEN_KEY, null); ME = null; MYAP = []; MYESP = []; AVISOS = AVISOS.filter((n) => n.para === 'todos'); loadAvisos().then(() => render(true)); V.phone = ''; V.tab = 'inicio'; render(); alerta('info', 'Você saiu', 'Para ver seus horários, entre de novo com seu WhatsApp.'); break;
+      case 'logout': store.set(TOKEN_KEY, null); ME = null; MYAP = []; MYESP = []; AVISOS = AVISOS.filter((n) => n.para === 'todos'); loadAvisos().then(() => render(true)); V.phone = ''; V.tab = 'inicio'; render(); alerta('info', 'Você saiu', 'Para ver seus horários, entre de novo com seu WhatsApp e sua senha.'); break;
       case 'cancel': V.cancelAsk = el.dataset.id; render(true); break;
       case 'cancel-no': V.cancelAsk = null; render(true); break;
       case 'cancel-yes': {
@@ -1104,12 +1324,19 @@
     if (k === 'c-phone') { V.phone = el.value; V.notFound = false; }
     if (k === 'n-name') V.newName = el.value;
     if (k === 'para-n') V.paraNome = el.value;
-    if (k === 'n-phone') V.newPhone = el.value;
+    if (k === 'n-phone') { V.newPhone = el.value; const r = $('#regras-n'); if (r) r.innerHTML = regrasLi(V.newPw, V.newPhone); }
+    if (k === 'n-pw') { V.newPw = el.value; const r = $('#regras-n'); if (r) r.innerHTML = regrasLi(V.newPw, V.newPhone); }
+    if (k === 'ac-pw' && V.ac) { V.ac.pw = el.value; const r = $('#regras-ac'); if (r) r.innerHTML = regrasLi(V.ac.pw, V.ac.phone); }
+    if (k === 'ac-cod' && V.ac) {
+      const c = el.value.replace(/\D/g, '').slice(0, 6); el.value = c; V.ac.cod = c;
+      document.querySelectorAll('.cod-cx span').forEach((sp, i) => { sp.textContent = c[i] || ''; sp.classList.toggle('at', i === Math.min(c.length, 5)); });
+      if (c.length === 6) confereCodigo();
+    }
     if (k === 'p-name') V.pName = el.value;
     if (k === 'p-wa') V.pPhone = el.value;
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && V.sheet && !V.busyAction) { V.sheet = null; render(true); }
+    if (e.key === 'Escape' && V.sheet && !V.busyAction) { V.sheet = null; V.ac = null; render(true); }
   });
 
   // Mudou de celular para computador (ou girou a tela): redesenha

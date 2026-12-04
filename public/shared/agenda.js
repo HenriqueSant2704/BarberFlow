@@ -158,6 +158,39 @@
     return '';
   }
 
+  // ----- Senha do cliente -----
+  /** Regras da senha (iguais no site e no servidor). Devolve '' se a senha serve, ou o que falta. */
+  function senhaError(v, phone) {
+    const s = String(v || '');
+    if (!s.trim()) return 'Crie uma senha.';
+    if (s.length < 6) return 'A senha precisa ter pelo menos 6 letras ou números.';
+    if (s.length > 60) return 'Senha muito comprida: use até 60 letras ou números.';
+    if (/^(.)\1+$/.test(s)) return 'Não use o mesmo número ou letra repetido. Ex.: 111111.';
+    if ('0123456789012345678909876543210'.includes(s) || 'abcdefghijklmnopqrstuvwxyz'.includes(s.toLowerCase())) return 'Não use sequência como 123456 ou abcdef.';
+    const d = phoneDigits(phone);
+    if (d && s.replace(/\D/g, '').length >= 6 && d.includes(s.replace(/\D/g, ''))) return 'Não use o número do seu WhatsApp como senha.';
+    return '';
+  }
+  /** As regras da senha em lista, para mostrar com um sinal de "ok" enquanto a pessoa digita. */
+  function senhaRegras(v, phone) {
+    const s = String(v || ''); const d = phoneDigits(phone); const n = s.replace(/\D/g, '');
+    return [
+      ['Pelo menos 6 letras ou números', s.length >= 6],
+      ['Nada de 123456 ou 111111', !!s && !/^(.)\1+$/.test(s) && !('0123456789012345678909876543210'.includes(s) || 'abcdefghijklmnopqrstuvwxyz'.includes(s.toLowerCase()))],
+      ['Diferente do seu WhatsApp', !!s && !(d && n.length >= 6 && d.includes(n))],
+    ];
+  }
+  /** WhatsApp escondido pela metade, para mostrar para onde foi o código: (11) 9••••-4320. */
+  function zapOculto(v) {
+    const d = phoneDigits(v);
+    return d.length === 11 ? `(${d.slice(0, 2)}) ${d[2]}••••-${d.slice(7)}` : '';
+  }
+  /** Mensagem do código que vai pelo WhatsApp dos lembretes. */
+  function codigoText(d) {
+    const oq = d.motivo === 'trocar' ? 'trocar a sua senha' : d.motivo === 'primeiro' ? 'criar a sua senha' : 'criar uma senha nova';
+    return `Seu código da ${d.barbearia} é ${d.codigo}.\n\nUse para ${oq} no site. Vale por ${d.min || 10} minutos.\n\nNão passe este código para ninguém, nem para quem disser que é da barbearia. Se não foi você que pediu, ignore esta mensagem: sua senha continua a mesma.`;
+  }
+
   // ----- Lembrete no WhatsApp -----
   const REMIND_MSG = 'Olá, {nome}! Passando para lembrar do seu horário hoje às {hora} ({servico}) na {barbearia}. Se não puder vir, cancele pelo site para liberar a vaga. Até já!';
   /** Troca {nome}, {hora}, {servico} e {barbearia} pelos dados do agendamento. */
@@ -264,5 +297,5 @@
     return base.split(' ').filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || 'B';
   }
 
-  return { PRESETS, accent, FONTES, fonte, fonteUrl, shopInitials, STEP, TZ, stepOf, startSlots, startBusy, pad, toMin, fromMin, iso, parse, addDays, isDate, isTime, todayIn, nowMinIn, isBlocked, dayHours, daySlots, busySet, fits, isPast, tidyName, nameError, phoneDigits, phoneError, REMIND_MSG, remindText, ESPERA_MSG, esperaText, reais, pctTxt, mudouPreco, mudancasConta, avisoConta };
+  return { PRESETS, accent, FONTES, fonte, fonteUrl, shopInitials, STEP, TZ, stepOf, startSlots, startBusy, pad, toMin, fromMin, iso, parse, addDays, isDate, isTime, todayIn, nowMinIn, isBlocked, dayHours, daySlots, busySet, fits, isPast, tidyName, nameError, phoneDigits, phoneError, senhaError, senhaRegras, zapOculto, codigoText, REMIND_MSG, remindText, ESPERA_MSG, esperaText, reais, pctTxt, mudouPreco, mudancasConta, avisoConta };
 });

@@ -1173,3 +1173,11 @@ button.g-bar:focus-visible{outline:2px solid var(--ouro);outline-offset:2px;bord
   .nv-corpo:last-child{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:360px){.nv-horas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Ficha do cliente: senha do site e código gerado pelo barbeiro */
+.sen-cfg.falta .fam-topo .ico-k{color:var(--laranja)}
+.cod-gerado{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:12px;background:var(--bloco,#0b0b0c);color:var(--bloco-ink,#f2f2f0);animation:entra .35s var(--spring) both}
+.cod-gerado small{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ouro-d,var(--ouro))}
+.cod-gerado>b{font-size:32px;font-weight:800;letter-spacing:.08em;line-height:1.1}
+.cod-gerado span{font-size:12.5px;line-height:1.45;color:var(--bloco-muted,#a3a3a8)}
+.cod-gerado span b{color:var(--bloco-ink,#f2f2f0)}
+.cod-gerado .btn{margin-top:6px}

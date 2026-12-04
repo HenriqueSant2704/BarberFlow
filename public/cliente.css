@@ -850,3 +850,65 @@ a.info-cab{border-top:1px solid var(--line)}
   .folha.f-avisos{width:100%}
   .av-seg button{font-size:12.5px;padding:8px 4px}
 }
+
+/* ===== Senha do cliente: entrar, criar no primeiro acesso, esqueci e trocar ===== */
+.entrada.senha{padding-right:6px}
+.entrada .olho{flex:none;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--muted);transition:background .2s,color .2s}
+.entrada .olho:hover{background:var(--surface-2);color:var(--ink)}
+.regras{list-style:none;margin:-4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.regras li{display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border-radius:99px;background:var(--surface-2);color:var(--muted);font-size:12px;font-weight:700;transition:background .25s,color .25s}
+.regras li i{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line-strong);color:transparent;transition:all .25s var(--spring)}
+.regras li.ok{background:var(--verde-soft);color:var(--verde)}
+.regras li.ok i{background:var(--verde);border-color:var(--verde);color:#fff;transform:scale(1.08)}
+.f-acesso .achou.ac-quem{background:var(--surface-2);border-color:var(--line)}
+.ac-quem .av{background:var(--bloco);color:var(--ouro-d);border:1.5px solid var(--ouro-d);font-family:var(--f-display)}
+.ac-quem small{color:var(--ouro)!important}
+.ac-zap{display:flex;align-items:center;gap:5px;margin-top:2px;color:var(--muted);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.ac-zap svg{color:var(--verde)}
+.ac-rodape{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.ac-rodape .link{font-size:13px}
+.ac-link{color:var(--muted)!important;font-weight:600!important}
+.ac-reenvia{font-size:13px;color:var(--muted)}
+.ac-reenvia b{color:var(--ink)}
+.ac-nota{position:relative;margin:0;padding-left:22px;color:var(--muted);font-size:12.5px;line-height:1.5}
+.ac-nota svg{position:absolute;left:0;top:2px;color:var(--ouro)}
+.ac-nota b{color:var(--ink-soft);white-space:nowrap}
+.ac-passos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ac-passos li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:14px 8px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);animation:entra .4s var(--spring) both}
+.ac-passos li:nth-child(2){animation-delay:.06s}.ac-passos li:nth-child(3){animation-delay:.12s}
+.ac-passos .ico-k{margin-bottom:4px}
+.ac-passos b{font-size:13px}
+.ac-passos small{color:var(--muted);font-size:11.5px}
+.ac-seg{display:flex;gap:12px;align-items:center;padding:14px;border-radius:12px;background:var(--bloco);color:var(--bloco-ink)}
+.ac-seg .ico-k{width:40px;height:40px;background:transparent;border:1.5px solid var(--ouro-d);color:var(--ouro-d)}
+.ac-seg p{margin:0;font-size:13.5px;line-height:1.5;color:var(--bloco-muted)}
+.ac-seg b{color:var(--bloco-ink)}
+/* Código de 6 números: um campo só, desenhado como 6 casinhas */
+.codigo{position:relative}
+.codigo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;cursor:text;z-index:1}
+.cod-cx{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.cod-cx span{height:60px;display:grid;place-items:center;border-radius:12px;border:1.5px solid var(--line-strong);background:var(--surface);font:800 26px/1 var(--f-body);font-variant-numeric:tabular-nums;color:var(--ink);transition:border-color .2s,box-shadow .2s,transform .2s var(--spring)}
+.cod-cx span:not(:empty){border-color:var(--ink);animation:cod-pula .25s var(--spring)}
+.codigo:focus-within .cod-cx span.at{border-color:var(--ouro);box-shadow:0 0 0 4px var(--accent-ring)}
+.codigo:focus-within .cod-cx span.at:empty::after{content:"";width:2px;height:26px;background:var(--ouro);animation:cod-pisca 1s steps(1) infinite}
+.codigo.erro .cod-cx span{border-color:var(--vermelho);background:var(--vermelho-soft)}
+@keyframes cod-pula{50%{transform:translateY(-3px)}}
+@keyframes cod-pisca{50%{opacity:0}}
+/* Perfil: cartão da senha */
+.senha-c{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+.senha-c .cartao-topo{width:100%;justify-content:space-between}
+.senha-l{display:flex;gap:14px;align-items:center}
+.senha-l .pontos{flex:none;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:15px;letter-spacing:2px;color:var(--ink)}
+.senha-l b{display:block;font-size:14.5px}
+.senha-l small{color:var(--muted);font-size:12.5px;line-height:1.45}
+.senha-falta{margin:0;color:var(--ink-soft);font-size:13.5px;line-height:1.5}
+.senha-c.falta{border-color:color-mix(in srgb,var(--laranja) 45%,var(--line))}
+.perfil-sair{align-self:flex-start}
+@media (max-width:760px){
+  .cod-cx{gap:6px}
+  .cod-cx span{height:54px;font-size:23px}
+  .ac-passos{gap:6px}
+  .ac-passos li{padding:12px 4px 10px}
+  .ac-rodape{flex-direction:column;align-items:flex-start}
+  .senha-c .btn,.perfil-sair{width:100%}
+}
