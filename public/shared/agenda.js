@@ -159,26 +159,19 @@
   }
 
   // ----- Senha do cliente -----
-  /** Regras da senha (iguais no site e no servidor). Devolve '' se a senha serve, ou o que falta. */
-  function senhaError(v, phone) {
+  /** Regras da senha (iguais no site e no servidor). Devolve '' se a senha serve, ou o que falta.
+   *  Simples de propósito: a senha só serve para ninguém entrar na conta dos outros; o cliente escolhe a que lembra. */
+  const SENHA_MIN = 4;
+  function senhaError(v) {
     const s = String(v || '');
     if (!s.trim()) return 'Crie uma senha.';
-    if (s.length < 6) return 'A senha precisa ter pelo menos 6 letras ou números.';
+    if (s.length < SENHA_MIN) return `A senha precisa ter pelo menos ${SENHA_MIN} letras ou números.`;
     if (s.length > 60) return 'Senha muito comprida: use até 60 letras ou números.';
-    if (/^(.)\1+$/.test(s)) return 'Não use o mesmo número ou letra repetido. Ex.: 111111.';
-    if ('0123456789012345678909876543210'.includes(s) || 'abcdefghijklmnopqrstuvwxyz'.includes(s.toLowerCase())) return 'Não use sequência como 123456 ou abcdef.';
-    const d = phoneDigits(phone);
-    if (d && s.replace(/\D/g, '').length >= 6 && d.includes(s.replace(/\D/g, ''))) return 'Não use o número do seu WhatsApp como senha.';
     return '';
   }
-  /** As regras da senha em lista, para mostrar com um sinal de "ok" enquanto a pessoa digita. */
-  function senhaRegras(v, phone) {
-    const s = String(v || ''); const d = phoneDigits(phone); const n = s.replace(/\D/g, '');
-    return [
-      ['Pelo menos 6 letras ou números', s.length >= 6],
-      ['Nada de 123456 ou 111111', !!s && !/^(.)\1+$/.test(s) && !('0123456789012345678909876543210'.includes(s) || 'abcdefghijklmnopqrstuvwxyz'.includes(s.toLowerCase()))],
-      ['Diferente do seu WhatsApp', !!s && !(d && n.length >= 6 && d.includes(n))],
-    ];
+  /** A regra da senha, para mostrar com um sinal de "ok" enquanto a pessoa digita. */
+  function senhaRegras(v) {
+    return [[`Pelo menos ${SENHA_MIN} letras ou números`, String(v || '').length >= SENHA_MIN]];
   }
   /** WhatsApp escondido pela metade, para mostrar para onde foi o código: (11) 9••••-4320. */
   function zapOculto(v) {
