@@ -971,6 +971,7 @@
         <div class="kv"><div><small>Visitas</small><b>${x.visits}</b></div><div><small>Gastou</small><b>${money0(x.spent)}</b></div><div><small>Faltas</small><b>${x.faltas}</b></div></div>
         ${x.visits ? `<div class="kv"><div><small>Ticket médio</small><b>${money0(x.ticket)}</b></div><div><small>Vem a cada</small><b>${x.cada ? `${x.cada} dias` : '—'}</b></div><div><small>Favorito</small><b>${esc(x.fav || '—')}</b></div></div>` : ''}
         ${fichaFamilia(x.c)}
+        ${fichaSenha(x.c)}
         <form id="cliForm" data-id="${x.c.id}" class="form-g" novalidate><div class="campo"><label for="cd-n">Nome</label><div class="entrada" id="e-cdn"><input id="cd-n" value="${esc(x.c.name)}"></div></div>
           <div class="campo"><label for="cd-p">WhatsApp</label><div class="entrada" id="e-cdp">${ic('whats', 18)}<input id="cd-p" value="${esc(maskPhone(x.c.phone))}" data-in="mask" inputmode="tel"></div></div>
           <div class="acoes"><button type="submit" class="btn pri">${ic('check', 16)}Salvar dados</button>${x.c.phone ? `<a class="btn" href="${waLink(x.c.phone)}" target="_blank" rel="noopener">${ic('whats', 16)}WhatsApp</a>` : ''}</div></form>
@@ -992,6 +993,20 @@
     return `<div class="fam-cfg ${n ? 'on' : ''}" id="e-fam"><div class="fam-topo"><span class="ico-k p">${ic('users', 17)}</span><div><b>Agendar para a família</b><small>Horários no mesmo dia pelo site</small></div>${n ? `<span class="tag" data-k="ouro">Liberado</span>` : ''}</div>
       ${base ? `<div class="seg seg-cheio" role="group" aria-label="Horários por dia">${opc.map(([v, l]) => `<button type="button" class="${n === v ? 'on' : ''}" data-a="fam" data-id="${c.id}" data-v="${v}" aria-pressed="${n === v}">${l}</button>`).join('')}</div>` : ''}
       <p>${txt}</p></div>`;
+  }
+
+  // Ficha do cliente: senha do site. O barbeiro nunca vê a senha; quando o código do WhatsApp
+  // não chega (chip fora do ar), ele gera aqui um código de uso único e passa para o cliente.
+  function fichaSenha(c) {
+    const s = c.senha; const g = V.codCli && V.codCli.id === c.id ? V.codCli : null;
+    const ate = g ? new Date(g.ate) : null;
+    const hh = ate ? `${String(ate.getHours()).padStart(2, '0')}:${String(ate.getMinutes()).padStart(2, '0')}` : '';
+    const msg = g ? `Olá, ${first(c.name)}! Seu código para criar uma senha nova no site da ${S.settings.shopName} é ${g.codigo}. Vale até ${hh}. Não passe para ninguém.` : '';
+    return `<div class="fam-cfg sen-cfg ${s ? '' : 'falta'}"><div class="fam-topo"><span class="ico-k p">${ic('lock', 17)}</span><div><b>Senha do site</b><small>${s ? `Criada ou trocada em ${shortDate(String(s.em).slice(0, 10))}` : 'Ainda não criou a senha'}</small></div>${s ? '<span class="tag" data-k="verde">Protegida</span>' : '<span class="tag" data-k="laranja">Sem senha</span>'}</div>
+      ${g ? `<div class="cod-gerado"><small>Código para ${esc(first(c.name))}</small><b class="num">${g.codigo.slice(0, 3)} ${g.codigo.slice(3)}</b><span>Vale até <b>${hh}</b>, uma vez só. Ele usa em <b>"Esqueci minha senha"</b> &gt; <b>"Já tenho o código"</b>.</span>
+          ${c.phone ? `<a class="btn p" href="${waLink(c.phone, msg)}" target="_blank" rel="noopener">${ic('whats', 15)}Mandar pelo meu WhatsApp</a>` : ''}</div>`
+        : `<p>Você não vê a senha do cliente. Se ele esqueceu e o código não chegou no WhatsApp, gere um código aqui e passe para ele.</p>
+          <button type="button" class="btn p" data-a="cod-cli" data-id="${c.id}" style="align-self:flex-start">${ic('shield', 15)}Gerar código para o cliente</button>`}</div>`;
   }
 
   function ladoLembrete(x, c) {
@@ -1505,6 +1520,11 @@
         act(() => api('POST', `/api/admin/clientes/${id}/bloquear`, {}), (r) => alerta('aviso', 'Cliente bloqueado no site', `${first(cById(id).name)} não consegue mais marcar pelo site e foi avisado no sininho.${r && r.cancelled && r.cancelled.length ? ` ${r.cancelled.length === 1 ? '1 horário futuro foi cancelado' : `${r.cancelled.length} horários futuros foram cancelados`} e ficou livre.` : ''}`, [{ r: 'Desfazer', fn: () => act(() => api('POST', `/api/admin/clientes/${id}/desbloquear`, {}), () => alerta('info', 'Bloqueio desfeito', 'O cliente já pode marcar pelo site de novo.')) }]));
         break;
       case 'desbloq': e.stopPropagation(); act(() => api('POST', `/api/admin/clientes/${id}/desbloquear`, {}), () => alerta('ok', `${first(cById(id).name)} desbloqueado`, 'Já pode agendar pelo site de novo. Ele foi avisado no sininho.')); break;
+      case 'cod-cli': {
+        e.stopPropagation();
+        act(() => api('POST', `/api/admin/clientes/${id}/codigo`, {}), (r) => { V.codCli = { id, codigo: r.codigo, ate: r.ate }; render(); alerta('ok', 'Código gerado', `Passe para ${first(cById(id).name)} pessoalmente ou pelo WhatsApp. Ele vale por 30 minutos.`); });
+        break;
+      }
       case 'fam': {
         e.stopPropagation(); const n = Number(v) || 0; const c = cById(id); const antes = famDe(c);
         if (n === antes) break;

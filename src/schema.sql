@@ -186,3 +186,25 @@ CREATE TABLE IF NOT EXISTS client_notice_reads (
   read_at   timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (notice_id, client_id)
 );
+
+-- ----- Senha do cliente no site (v1.5) -----
+-- Só o "hash" da senha (bcrypt): nem o barbeiro nem o banco sabem a senha.
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS senha_hash  text;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS senha_em    date;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS senha_ver   integer  NOT NULL DEFAULT 0; -- muda ao criar/trocar a senha: derruba a conta nos outros aparelhos
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS senha_erros smallint NOT NULL DEFAULT 0;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS senha_trava timestamptz;                -- errou 5 vezes: espera até aqui
+-- Código de 6 números (WhatsApp ou gerado pelo barbeiro). Um por cliente; guardado embaralhado.
+CREATE TABLE IF NOT EXISTS client_codes (
+  client_id  integer PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
+  code_hash  text,
+  motivo     text        NOT NULL,
+  origem     text        NOT NULL,              -- 'zap' ou 'barbeiro'
+  expira     timestamptz NOT NULL,
+  erros      smallint    NOT NULL DEFAULT 0,
+  enviado_em timestamptz NOT NULL DEFAULT now(),
+  envios     smallint    NOT NULL DEFAULT 1,    -- quantos pela janela de 1 hora
+  janela     timestamptz NOT NULL DEFAULT now(),
+  chave_hash text,                              -- código certo: libera criar a senha por 15 min
+  chave_ate  timestamptz
+);
