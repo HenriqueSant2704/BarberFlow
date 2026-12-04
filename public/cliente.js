@@ -452,7 +452,7 @@
   // ===== Senha: entrar, criar no primeiro acesso, esqueci e trocar (código no WhatsApp) =====
   function campoSenha(id, label, value, err, dataIn, auto) {
     const ver = V.verPw;
-    return `<div class="campo"><label for="${id}">${label}</label><div class="entrada senha ${err ? 'erro' : ''}" id="e-${id}">${ic('lock', 18)}<input id="${id}" type="${ver ? 'text' : 'password'}" value="${esc(value || '')}" autocomplete="${auto}" data-in="${dataIn}" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${auto === 'new-password' ? 'Mínimo 6 letras ou números' : 'Sua senha'}">
+    return `<div class="campo"><label for="${id}">${label}</label><div class="entrada senha ${err ? 'erro' : ''}" id="e-${id}">${ic('lock', 18)}<input id="${id}" type="${ver ? 'text' : 'password'}" value="${esc(value || '')}" autocomplete="${auto}" data-in="${dataIn}" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${auto === 'new-password' ? 'Mínimo 4 letras ou números' : 'Sua senha'}">
       <button type="button" class="olho" data-a="ver-senha" aria-label="${ver ? 'Esconder a senha' : 'Mostrar a senha'}" aria-pressed="${ver}" title="${ver ? 'Esconder' : 'Mostrar'}">${ic(ver ? 'eyeoff' : 'eye', 18)}</button></div>${err ? `<div class="erro-campo" role="alert">${ic('alert', 16)}${esc(err)}</div>` : ''}</div>`;
   }
   const regrasLi = (v, phone) => A.senhaRegras(v, phone).map(([t, ok]) => `<li class="${ok ? 'ok' : ''}"><i>${ic('check', 10)}</i>${t}</li>`).join('');
